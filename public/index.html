@@ -1,0 +1,2096 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verificación de Pedidos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #F6F3EF;
+    --panel: #FFFFFF;
+    --panel-2: #F0EBE3;
+    --line: #E4DDD3;
+    --text: #34302B;
+    --muted: #8C8477;
+
+    --accent: #74A6BA;
+    --accent-deep: #33667A;
+    --on-accent: #142229;
+
+    --green: #93C0A2;
+    --green-dim: #EAF3EC;
+    --green-deep: #3D7A54;
+    --on-green: #0F2A18;
+
+    --red: #E2A099;
+    --red-dim: #FBEEEC;
+    --red-deep: #AD4B3F;
+    --on-red: #300D08;
+
+    --mono: 'IBM Plex Mono', 'Courier New', monospace;
+    --sans: 'Atkinson Hyperlegible', 'Segoe UI', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin:0; padding:0; min-height:100%;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); line-height:1.5;
+  }
+  #app { min-height:100vh; display:flex; flex-direction:column; }
+
+  /* ---------- Top bar ---------- */
+  #topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 22px; border-bottom:1px solid var(--line);
+    background: var(--panel);
+    flex-shrink:0; flex-wrap:wrap; gap:12px 20px;
+    box-shadow:0 1px 0 rgba(52,48,41,.02), 0 2px 8px rgba(52,48,41,.03);
+    position:relative; z-index:5;
+  }
+  #topbar .brand{ display:flex; align-items:center; gap:12px; }
+  #topbar .dot{ width:10px; height:10px; border-radius:50%; background:var(--accent); box-shadow:0 0 10px var(--accent); }
+  #topbar h1{ font-size:16px; font-weight:600; letter-spacing:.02em; margin:0; }
+  #topbar .stats{ display:flex; gap:22px; font-family:var(--mono); font-size:13px; color:var(--muted); }
+  #topbar .stats b{ color:var(--text); font-size:15px; }
+  #topbar .actions{
+    display:flex; align-items:center; gap:3px;
+    background:var(--panel-2); border:1px solid var(--line);
+    padding:4px; border-radius:14px;
+  }
+  #topbar .actions button{
+    background:transparent; color:var(--text); border:none;
+    padding:8px 14px; border-radius:10px; font-family:var(--sans); font-size:13px;
+    cursor:pointer; white-space:nowrap;
+    transition:background .15s ease, color .15s ease, transform .1s ease;
+  }
+  #topbar .actions button:hover{ background:var(--panel); color:var(--accent-deep); }
+  #topbar .actions button:active{ transform:scale(.96); }
+
+  /* ---------- Main stage ---------- */
+  #stage{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; position:relative; }
+
+  .panel{
+    width:100%; max-width:720px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:40px;
+    box-shadow:0 1px 2px rgba(52,48,41,.02), 0 12px 32px -16px rgba(52,48,41,.10);
+    transition:border-color .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+
+  #loaderPanel.drag-over{
+    border:2px dashed var(--accent-deep);
+    background:var(--panel-2);
+    box-shadow:0 1px 2px rgba(52,48,41,.02), 0 12px 32px -16px rgba(52,48,41,.10);
+  }
+
+  .eyebrow{ font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:10px; }
+
+  input.scan{
+    width:100%; font-family:var(--mono); font-size:24px; letter-spacing:.02em;
+    background:var(--panel-2); border:2px solid var(--line); border-radius:14px;
+    color:var(--text); padding:18px 20px; outline:none;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  input.scan:focus{ border-color:var(--accent); box-shadow:0 0 0 4px rgba(116,166,186,.15); }
+  input.scan::placeholder{ color:#B5AC9E; }
+
+  .scan-row{ display:flex; gap:10px; align-items:stretch; }
+  .scan-row input.scan{ flex:1; }
+  .cam-btn{
+    flex-shrink:0; width:64px; font-size:26px;
+    background:var(--panel-2); border:2px solid var(--line); border-radius:14px;
+    cursor:pointer; color:var(--text);
+    transition:border-color .15s ease, transform .1s ease;
+  }
+  .cam-btn:hover{ border-color:var(--accent); }
+  .cam-btn:active{ transform:scale(.95); }
+
+  /* ---------- Camera modaaaaal ---------- */
+  #camModal{
+    position:fixed; inset:0; display:none; z-index:60;
+    background:rgba(52,48,41,.55); align-items:center; justify-content:center; flex-direction:column;
+  }
+  #camModal .camBox{
+    width:min(92vw, 420px); background:var(--panel); border:1px solid var(--line);
+    border-radius:20px; padding:20px; text-align:center;
+  }
+  #camModal h3{ margin:0 0 4px; font-size:16px; }
+  #camModal p{ margin:0 0 14px; color:var(--muted); font-size:12.5px; }
+  #reader{ width:100%; border-radius:10px; overflow:hidden; background:#000; min-height:240px; }
+  #camModal .camClose{
+    margin-top:16px; width:100%; padding:12px; border-radius:12px; border:1px solid var(--line);
+    background:transparent; color:var(--text); font-family:var(--sans); font-size:14px; cursor:pointer;
+  }
+  #camModal .camWarn{ color:var(--red-deep); font-size:12.5px; margin-top:10px; display:none; }
+
+  /* ---------- Loader panel ---------- */
+  #loaderPanel .hint{ color:var(--muted); font-size:12.5px; line-height:1.6; margin-top:10px; }
+  #loaderPanel .row{ display:flex; gap:10px; margin-top:16px; }
+  .btn-primary{
+    background:var(--accent); color:var(--on-accent); font-weight:600; border:none;
+    padding:12px 20px; border-radius:12px; cursor:pointer; font-family:var(--sans); font-size:14px;
+    transition:filter .15s ease, transform .1s ease;
+  }
+  .btn-primary:hover:not(:disabled){ filter:brightness(1.05); }
+  .btn-primary:active:not(:disabled){ transform:scale(.98); }
+  .btn-ghost{
+    background:transparent; color:var(--muted); border:1px solid var(--line);
+    padding:12px 20px; border-radius:8px; cursor:pointer; font-family:var(--sans); font-size:14px;
+    transition:border-color .15s ease, color .15s ease;
+  }
+  .btn-ghost:hover{ border-color:var(--accent); color:var(--accent-deep); }
+
+  /* ---------- Order detail ---------- */
+  #orderPanel .pedido-id{ font-family:var(--mono); font-size:28px; font-weight:600; margin-bottom:4px; }
+  #orderPanel .sub{ color:var(--muted); font-size:13px; margin-bottom:24px; }
+  .checklist{ display:flex; flex-direction:column; gap:10px; margin-bottom:26px; }
+  .item{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--panel-2); border:1px solid var(--line); border-left:3px solid var(--line); border-radius:12px;
+    padding:14px 18px 14px 16px; font-family:var(--mono); font-size:15px;
+    transition:background .2s ease, border-color .2s ease, transform .15s ease;
+  }
+  .item.done{ border-color:var(--green); border-left-color:var(--green-deep); background:var(--green-dim); }
+  .item .name{ display:flex; flex-direction:column; }
+  .item .sku{ color:var(--muted); font-size:11.5px; }
+  .item .qty{ font-size:14px; font-weight:600; }
+  .item .check{ color:var(--green-deep); font-size:18px; }
+
+  #closeBtn{
+    width:100%; padding:16px; border-radius:14px; border:none;
+    background:var(--green); color:var(--on-green); font-weight:700; font-size:16px;
+    cursor:pointer; opacity:.35; pointer-events:none; transition:opacity .2s, transform .1s ease;
+  }
+  #closeBtn.ready{ opacity:1; pointer-events:auto; }
+  #closeBtn.ready:hover{ filter:brightness(1.04); }
+  #closeBtn.ready:active{ transform:scale(.985); }
+
+  /* ---------- Fullscreen flash overlay ---------- */
+  #flash{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    flex-direction:column; z-index:50; text-align:center; padding:40px;
+  }
+  #flash.ok{ background:var(--green); color:var(--on-green); }
+  #flash.err{ background:var(--red); color:var(--on-red); }
+  #flash h2{ font-size:56px; margin:0 0 10px; font-family:var(--sans); font-weight:700; }
+  #flash p{ font-size:20px; font-family:var(--mono); margin:0; opacity:.85; }
+  #flash button{
+    margin-top:34px; padding:14px 30px; border-radius:14px; border:none;
+    font-family:var(--sans); font-weight:700; font-size:15px; cursor:pointer;
+    background:rgba(0,0,0,.18); color:inherit;
+  }
+
+  .empty-note{ color:var(--muted); font-size:13px; text-align:center; margin-top:14px; }
+
+  /* ---------- Scrollbars discretos ---------- */
+  #previewTableWrap::-webkit-scrollbar, #catList::-webkit-scrollbar, #qtyExcList::-webkit-scrollbar, #pdfViewList::-webkit-scrollbar{
+    width:8px; height:8px;
+  }
+  #previewTableWrap::-webkit-scrollbar-thumb, #catList::-webkit-scrollbar-thumb, #qtyExcList::-webkit-scrollbar-thumb, #pdfViewList::-webkit-scrollbar-thumb{
+    background:var(--line); border-radius:8px;
+  }
+  #previewTableWrap::-webkit-scrollbar-thumb:hover, #catList::-webkit-scrollbar-thumb:hover, #qtyExcList::-webkit-scrollbar-thumb:hover, #pdfViewList::-webkit-scrollbar-thumb:hover{
+    background:var(--muted);
+  }
+
+  /* ---------- Pedido cerrado (aviso satisfactorio) ---------- */
+  #closeCelebrate{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    flex-direction:column; z-index:65; text-align:center; padding:40px;
+    background:var(--green); color:var(--on-green);
+  }
+  #closeCelebrate h2{ font-size:56px; margin:0 0 10px; font-family:var(--sans); font-weight:700; }
+  #closeCelebrate p{ font-size:18px; font-family:var(--mono); margin:0; opacity:.85; }
+
+  /* ---------- Visor del PDF completo ---------- */
+  #pdfViewModal{
+    position:fixed; inset:0; display:none; z-index:60;
+    background:rgba(52,48,41,.55); align-items:center; justify-content:center;
+  }
+  #pdfViewModal .pdfViewBox{
+    width:min(94vw, 900px); height:88vh; background:var(--panel); border:1px solid var(--line);
+    border-radius:20px; padding:16px; display:flex; flex-direction:column;
+  }
+  #pdfViewModal .pdfViewHead{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  #pdfViewModal h3{ margin:0; font-size:16px; }
+  #pdfViewFrame{ flex:1; border:none; border-radius:8px; background:#fff; }
+  #pdfViewList{ flex:1; overflow-y:auto; }
+
+  /* ---------- Catalog panel ---------- */
+  #catalogPanel{ max-width:820px; }
+  .catForm{ display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap; }
+  .catForm input{
+    background:var(--panel-2); border:1px solid var(--line); border-radius:12px;
+    color:var(--text); padding:10px 12px; font-family:var(--mono); font-size:13px; outline:none;
+  }
+  .catForm input:focus{ border-color:var(--accent); }
+  #catalogPanel .catForm input#catCode{ flex:1.2; min-width:140px; }
+  #catalogPanel .catForm input#catNombre{ flex:2; min-width:180px; }
+  #catList{ max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+  .catRow{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:12px;
+    padding:10px 14px; font-family:var(--mono); font-size:13px;
+  }
+  .catRow .catInfo{ display:flex; flex-direction:column; gap:4px; flex:1; min-width:0; }
+  .catRow .catInfo .code{ color:var(--accent-deep); font-size:12px; margin-top:2px; }
+  .catRow .catAliasList{ display:flex; flex-direction:column; gap:4px; }
+  .catRow .catAlias{ display:flex; align-items:center; gap:8px; }
+  .catRow .catAlias span{ word-break:break-word; }
+  .catRow .catAlias .alias-del{
+    background:transparent; border:1px solid var(--line); color:var(--muted);
+    border-radius:6px; width:20px; height:20px; line-height:1; cursor:pointer;
+    font-size:11px; font-family:var(--sans); flex-shrink:0; padding:0;
+  }
+  .catRow .catAlias .alias-del:hover{ color:var(--red-deep); border-color:var(--red-deep); }
+  .catRow button{
+    background:transparent; border:1px solid var(--line); color:var(--red-deep);
+    border-radius:6px; padding:6px 10px; cursor:pointer; font-size:12px; font-family:var(--sans);
+    flex-shrink:0;
+  }
+  .backRow{ margin-top:18px; }
+
+  /* ---------- Excepciones de cantidad ---------- */
+  #qtyExcPanel{ max-width:820px; }
+  #qtyExcPanel .catForm input#qtyExcNombre{ flex:2; min-width:220px; }
+  #qtyExcPanel .catForm input#qtyExcMult{ flex:0.6; min-width:110px; }
+  #qtyExcList{ max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+
+  /* ---------- Preview panel ---------- */
+  #previewPanel{ max-width:860px; }
+  #previewSummary{ display:flex; gap:18px; margin-bottom:16px; font-family:var(--mono); font-size:13px; }
+  #previewSummary .ok{ color:var(--green-deep); }
+  #previewSummary .bad{ color:var(--red-deep); }
+  #previewTableWrap{ max-height:360px; overflow-y:auto; border:1px solid var(--line); border-radius:12px; margin-bottom:18px; }
+  #previewTable{ width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12.5px; }
+  #previewTable th{
+    text-align:left; padding:9px 12px; background:var(--panel-2); color:var(--muted);
+    position:sticky; top:0; font-weight:600; border-bottom:1px solid var(--line);
+  }
+  #previewTable td{ padding:8px 12px; border-bottom:1px solid var(--line); }
+  #previewTable tbody tr:nth-child(even):not(.rowErr){ background:rgba(52,48,41,.015); }
+  #previewTable tbody tr:hover:not(.rowErr){ background:var(--panel-2); }
+  #previewTable tr.rowErr td{ background:var(--red-dim); color:var(--red-deep); }
+  #previewTable tr.rowErr td:first-child{ border-left:3px solid var(--red); }
+  #previewTable .errMsg{ font-size:11px; color:var(--red-deep); display:block; margin-top:2px; }
+  #previewPanel .row{ display:flex; gap:10px; margin-top:4px; }
+  .btn-primary:disabled{ opacity:.4; cursor:not-allowed; }
+  #previewTable input{
+    width:100%; background:transparent; border:1px solid transparent; border-radius:5px;
+    color:inherit; font-family:var(--mono); font-size:12.5px; padding:4px 6px;
+  }
+  #previewTable input:hover{ border-color:var(--line); }
+  #previewTable input:focus{ border-color:var(--accent); outline:none; background:var(--panel-2); }
+  #previewTable input.qtyInput{ width:52px; }
+  #previewTable .rowDel{
+    background:transparent; border:none; color:var(--muted); cursor:pointer; font-size:15px; padding:2px 6px;
+  }
+  #previewTable .rowDel:hover{ color:var(--red-deep); }
+  #pdfBtn:disabled{ opacity:.5; cursor:wait; }
+
+  /* ==================== RESPONSIVE (celular) ==================== */
+  @media (max-width: 640px){
+    #topbar{
+      flex-direction:column; align-items:stretch; gap:12px; padding:12px 14px;
+    }
+    #topbar .brand{ justify-content:center; }
+    #topbar h1{ font-size:14px; text-align:center; }
+    #topbar .stats{
+      flex-wrap:wrap; justify-content:center; gap:10px 14px; font-size:11.5px;
+    }
+    #topbar .stats > div{ flex:0 0 auto; }
+    #topbar .stats b{ font-size:14px; }
+    #topbar .actions{ width:100%; flex-wrap:wrap; justify-content:center; border-radius:12px; }
+    #topbar .actions button{
+      padding:9px 12px; font-size:12.5px; flex:1 1 auto; min-width:0;
+    }
+
+    #stage{ padding:14px 10px 28px; align-items:stretch; }
+    .panel{ max-width:none; padding:20px 16px; border-radius:16px; }
+
+    input.scan{ font-size:19px; padding:15px 14px; }
+    .cam-btn{ width:52px; font-size:22px; }
+
+    #orderPanel .pedido-id{ font-size:21px; }
+    .item{ padding:12px 14px; font-size:13.5px; }
+
+    #flash{ padding:24px; }
+    #flash h2{ font-size:34px; }
+    #flash p{ font-size:16px; }
+    #closeCelebrate h2{ font-size:34px; }
+    #closeCelebrate p{ font-size:15px; }
+
+    .row{ flex-wrap:wrap; }
+    .btn-primary, .btn-ghost{ flex:1 1 auto; text-align:center; padding:12px 14px; }
+
+    #catalogPanel .catForm, #qtyExcPanel .catForm{ flex-direction:column; }
+    #catalogPanel .catForm .scan-row,
+    #catalogPanel .catForm input,
+    #qtyExcPanel .catForm input{ width:100%; min-width:0; flex:1 1 auto; }
+
+    #previewTableWrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    #previewTable{ min-width:560px; }
+
+    #pdfViewModal .pdfViewBox{ width:96vw; height:92vh; padding:12px; }
+
+    #camModal .camBox{ width:94vw; padding:16px; }
+
+    #okToast{ width:92vw; justify-content:center; text-align:center; font-size:13.5px; padding:10px 16px; }
+  }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <div id="topbar">
+    <div class="brand">
+      <div class="dot" id="statusDot"></div>
+      <h1>Estación de Packing — Verificación por escaneo</h1>
+    </div>
+    <div class="stats">
+      <div>PEDIDOS CARGADOS <b id="statLoaded">0</b></div>
+      <div>COMPLETADOS HOY <b id="statDone">0</b></div>
+      <div>ERRORES DETECTADOS <b id="statErr">0</b></div>
+    </div>
+    <div class="actions">
+      <button id="catalogBtn">📦 Catálogo</button>
+      <button id="qtyExcBtn">⚖️ Excepciones</button>
+      <button id="viewPdfBtn" style="display:none;">📄 Ver PDF</button>
+      <button id="loadBtn">＋ Cargar lista</button>
+      <button id="resetBtn">↺ Reiniciar</button>
+      <button id="resetAllBtn" title="Borra también el historial de pedidos cerrados del servidor — solo para pruebas">⚠️ Reiniciar todo (incl. historial)</button>
+    </div>
+  </div>
+
+  <div id="stage">
+
+    <!-- LOADER -->
+    <div class="panel" id="loaderPanel">
+      <div class="eyebrow">Paso 1 — Cargar los pedidos del día</div>
+      <div class="hint" style="margin-top:0;">
+        Subí el PDF de etiquetas del lote y saco automático el pedido, el tracking, los productos y cantidades. Antes de confirmar, revisás una vista previa editable. También podés arrastrar los PDF directamente a esta zona.
+      </div>
+      <div class="row">
+        <button class="btn-ghost" id="pdfBtn">📄 Subir PDF(s) de etiquetas</button>
+        <input type="file" id="pdfInput" accept=".pdf" multiple style="display:none;">
+      </div>
+      <div class="empty-note" id="pdfStatus"></div>
+    </div>
+
+    <!-- PREVIEW -->
+    <div class="panel" id="previewPanel" style="display:none;">
+      <div class="eyebrow">Vista previa — revisá antes de confirmar</div>
+      <div id="previewSummary"></div>
+      <div id="previewTableWrap">
+        <table id="previewTable">
+          <thead><tr><th>Pedido</th><th>Producto</th><th>Cant.</th><th>Tracking</th><th></th></tr></thead>
+          <tbody id="previewBody"></tbody>
+        </table>
+      </div>
+      <div class="row">
+        <button class="btn-primary" id="previewConfirmBtn">Confirmar y empezar</button>
+        <button class="btn-ghost" id="previewBackBtn">Volver a editar</button>
+      </div>
+    </div>
+
+    <!-- SESSION RESTORE -->
+    <div class="panel" id="restorePanel" style="display:none;">
+      <div class="eyebrow">Encontré una jornada sin terminar</div>
+      <div style="color:var(--muted); font-size:13.5px;">Parece que la página se cerró o se recargó con pedidos todavía en curso. Podés seguir donde quedaste sin perder lo ya escaneado.</div>
+      <div class="restoreStats">
+        <div><b id="restLoaded">0</b>pedidos pendientes</div>
+        <div><b id="restDone">0</b>completados hoy</div>
+      </div>
+      <div class="row">
+        <button class="btn-primary" id="restoreContinueBtn">Continuar donde quedé</button>
+        <button class="btn-ghost" id="restoreFreshBtn">Empezar de cero</button>
+      </div>
+    </div>
+
+    <!-- CATALOGO -->
+    <div class="panel" id="catalogPanel" style="display:none;">
+      <div class="eyebrow">Catálogo de productos (código de barras → nombre)</div>
+      <div class="hint" style="margin-bottom:16px;">
+        Escaneá el código de barras y escribí el nombre del producto. Enter guarda y sigue con el próximo. Podés agregar varios nombres para el mismo código (por ejemplo, si Mercado Libre genera la etiqueta con variantes de texto o en otro idioma): cualquiera de esos nombres va a coincidir correctamente al escanear.
+      </div>
+      <div class="catForm">
+        <div class="scan-row" style="flex:1.4; min-width:200px;">
+          <input type="text" id="catCode" placeholder="Escaneá el código de barras" autocomplete="off">
+          <button class="cam-btn" id="camCatalogBtn" title="Escanear con la cámara del celular" style="width:44px; font-size:20px;">📷</button>
+        </div>
+        <input type="text" id="catNombre" placeholder="Nombre del producto">
+        <button class="btn-primary" id="catAddBtn" style="padding:10px 18px;">Agregar</button>
+      </div>
+      <div class="row" style="margin-bottom:16px;">
+        <button class="btn-ghost" id="catImportBtn">📄 Subir catálogo (CSV)</button>
+        <input type="file" id="catImportInput" accept=".csv,.txt" style="display:none;">
+        <span class="empty-note" id="catImportStatus" style="margin-top:0;"></span>
+      </div>
+      <div id="catList"></div>
+      <div class="empty-note" id="catEmpty" style="display:none;">Todavía no hay productos guardados en el catálogo.</div>
+      <div class="row backRow">
+        <button class="btn-ghost" id="catBackBtn">Volver</button>
+      </div>
+    </div>
+
+    <!-- EXCEPCIONES DE CANTIDAD -->
+    <div class="panel" id="qtyExcPanel" style="display:none;">
+      <div class="eyebrow">Excepciones de cantidad</div>
+      <div class="hint" style="margin-bottom:16px;">
+        Para cuando la etiqueta muestra menos piezas de las que hay que armar en realidad (ej: "1 unidad" son en verdad 4 frascos).
+      </div>
+      <div class="catForm">
+        <input type="text" id="qtyExcNombre" placeholder="Nombre del producto" style="flex:2; min-width:220px;">
+        <input type="number" id="qtyExcMult" placeholder="Piezas por unidad" min="2" style="flex:0.6; min-width:110px;">
+        <button class="btn-primary" id="qtyExcAddBtn" style="padding:10px 18px;">Agregar</button>
+      </div>
+      <div id="qtyExcList"></div>
+      <div class="empty-note" id="qtyExcEmpty" style="display:none;">Todavía no hay excepciones de cantidad cargadas.</div>
+      <div class="row backRow">
+        <button class="btn-ghost" id="qtyExcBackBtn">Volver</button>
+      </div>
+    </div>
+
+    <!-- SCAN ETIQUETA -->
+    <div class="panel" id="scanPanel" style="display:none;">
+      <div class="eyebrow">Escaneá la etiqueta del paquete</div>
+      <div class="scan-row">
+        <input type="text" class="scan" id="etiquetaInput" placeholder="Esperando escaneo de etiqueta / N° de pedido…" autocomplete="off">
+        <button class="cam-btn" id="camEtiquetaBtn" title="Escanear con la cámara del celular">📷</button>
+      </div>
+      <div class="empty-note" id="etiquetaNote"></div>
+    </div>
+
+    <!-- ORDER DETAIL -->
+    <div class="panel" id="orderPanel" style="display:none;">
+      <div class="pedido-id" id="pedidoId">—</div>
+      <div class="sub">Escaneá cada producto que vas metiendo en la caja</div>
+      <div class="checklist" id="checklist"></div>
+      <div class="scan-row" style="margin-bottom:20px;">
+        <input type="text" class="scan" id="productoInput" placeholder="Esperando escaneo de producto…" autocomplete="off">
+        <button class="cam-btn" id="camProductoBtn" title="Escanear con la cámara del celular">📷</button>
+      </div>
+      <button id="closeBtn">Cerrar paquete y pegar etiqueta</button>
+    </div>
+
+  </div>
+
+  <div id="okToast">
+    <span>✓</span>
+    <span id="okToastText"></span>
+    <span class="sub" id="okToastSub"></span>
+  </div>
+
+  <div id="flash">
+    <h2 id="flashTitle"></h2>
+    <p id="flashSub"></p>
+    <button id="flashDismiss" style="display:none;">Entendido, reintentar</button>
+  </div>
+
+  <div id="closeCelebrate">
+    <h2>✓ PEDIDO CERRADO</h2>
+    <p id="closeCelebrateSub"></p>
+  </div>
+
+  <div id="pdfViewModal">
+    <div class="pdfViewBox">
+      <div class="pdfViewHead">
+        <h3>PDF de etiquetas subido</h3>
+        <button class="btn-ghost" id="pdfViewCloseBtn">Cerrar</button>
+      </div>
+      <iframe id="pdfViewFrame"></iframe>
+      <div id="pdfViewList"></div>
+    </div>
+  </div>
+
+  <div id="camModal">
+    <div class="camBox">
+      <h3>Escanear con la cámara</h3>
+      <p>Apuntá el código de barras dentro del recuadro</p>
+      <div id="reader"></div>
+      <div class="camWarn" id="camWarn">No se pudo acceder a la cámara. Revisá los permisos del navegador o usá el lector físico / tecleo manual.</div>
+      <button class="camClose" id="camCloseBtn">Cancelar</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ---------- State ----------
+  let orders = {};        // { pedidoId: { tracking, items:[{sku, producto, cantidad, remaining}] } }
+  let trackingIndex = {}; // { trackingCode: pedidoId }
+  let closedIds = new Set(); // pedidos ya cerrados desde este dispositivo (para avisarle al servidor)
+  let currentOrder = null;
+  let stats = { done: 0, err: 0 };
+  const el = id => document.getElementById(id);
+
+  // Ancla opcional: si querés forzar un nombre de empresa remitente puntual, poné el texto acá
+  const REMITENTE_NOMBRE = '';
+
+  // ---------- Catálogo de productos (persistente local + sincronizado entre estaciones) ----------
+  const CATALOG_API = '/api/catalog';
+  const CATALOG_KEY = 'packing_catalogo_productos_v1';
+  function migrateCatalogFormat(cat){
+    Object.keys(cat).forEach(code=>{
+      const entry = cat[code];
+      if(!entry){ delete cat[code]; return; }
+      if(!Array.isArray(entry.productos)){
+        entry.productos = entry.producto ? [entry.producto] : [];
+        delete entry.producto;
+      }
+    });
+    return cat;
+  }
+  function loadCatalogCache(){
+    try{
+      const raw = localStorage.getItem(CATALOG_KEY);
+      return raw ? migrateCatalogFormat(JSON.parse(raw)) : {};
+    }catch(e){ return {}; }
+  }
+  function cacheCatalogLocal(cat){
+    try{ localStorage.setItem(CATALOG_KEY, JSON.stringify(cat)); }catch(e){ /* storage unavailable */ }
+  }
+  // El servidor (KV, compartido entre estaciones) es la fuente de verdad. El cache
+  // local en localStorage solo se usa para arrancar rápido y como respaldo si en ese
+  // momento no hay conexión con el Worker.
+  let catalog = loadCatalogCache();
+  async function refreshCatalogFromServer(){
+    try{
+      const r = await fetch(CATALOG_API);
+      if(!r.ok) return;
+      catalog = migrateCatalogFormat(await r.json());
+      cacheCatalogLocal(catalog);
+      if(el('catalogPanel').style.display === 'block') renderCatalog();
+    }catch(e){ /* sin conexión: seguimos con el cache local hasta que vuelva */ }
+  }
+  refreshCatalogFromServer();
+
+  function syncCatalog(payload){
+    cacheCatalogLocal(catalog);
+    fetch(CATALOG_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).catch(()=>{ /* sin servidor o sin conexión: el próximo refresh reintenta */ });
+  }
+  function addCatalogAlias(code, nombre){
+    if(!catalog[code]) catalog[code] = { productos: [] };
+    const norm = normalizeName(nombre);
+    const yaExiste = catalog[code].productos.some(p => normalizeName(p) === norm);
+    if(!yaExiste){
+      catalog[code].productos.push(nombre);
+      syncCatalog({ catalog: { [code]: { productos: [nombre] } } });
+    }
+    return !yaExiste;
+  }
+  function removeCatalogAlias(code, nombre){
+    if(!catalog[code]) return;
+    catalog[code].productos = catalog[code].productos.filter(p => normalizeName(p) !== normalizeName(nombre));
+    if(catalog[code].productos.length === 0) delete catalog[code];
+    syncCatalog({ removedAliases: [{ code, nombre }] });
+  }
+  function removeCatalogCode(code){
+    delete catalog[code];
+    syncCatalog({ removedCodes: [code] });
+  }
+
+  // ---------- Excepciones de cantidad ----------
+  const QTY_EXC_KEY = 'packing_excepciones_cantidad_v1';
+  function normalizeProductName(name){
+    return (name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+  function loadQtyExceptions(){
+    try{
+      const raw = localStorage.getItem(QTY_EXC_KEY);
+      return raw ? JSON.parse(raw) : {};
+    }catch(e){ return {}; }
+  }
+  function saveQtyExceptions(exc){
+    try{ localStorage.setItem(QTY_EXC_KEY, JSON.stringify(exc)); }catch(e){ /* storage unavailable */ }
+  }
+  let qtyExceptions = loadQtyExceptions(); // { nombreNormalizado: { multiplicador, nombreOriginal } }
+
+  function aplicarExcepcionesCantidad(rows){
+    rows.forEach(r=>{
+      if(r.error || !r.producto || !r.cantidad) return;
+      const exc = qtyExceptions[normalizeProductName(r.producto)];
+      if(exc && exc.multiplicador > 1){
+        r.cantidad = r.cantidad * exc.multiplicador;
+        r.excepcionAplicada = exc.multiplicador;
+      }
+    });
+    return rows;
+  }
+
+  // ---------- Pedidos compartidos entre dispositivos ----------
+  const ORDERS_API = '/api/orders';
+  let syncingOrders = false;
+
+  function ordersSyncPayload(){
+    return { orders, trackingIndex, closedIds: Array.from(closedIds) };
+  }
+
+  async function pullOrdersFromServer(){
+    try{
+      const r = await fetch(ORDERS_API);
+      if(!r.ok) return null;
+      return await r.json();
+    }catch(e){ return null; }
+  }
+
+  function pushOrdersToServer(){
+    if(syncingOrders) return;
+    syncingOrders = true;
+    fetch(ORDERS_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(ordersSyncPayload())
+    }).then(r => r.ok ? r.json() : null)
+      .then(merged => { if(merged) applyMergedOrders(merged); })
+      .catch(()=>{ /* sin servidor o sin conexión: seguimos solo con localStorage */ })
+      .finally(()=>{ syncingOrders = false; });
+  }
+
+  function applyMergedOrders(merged){
+    if(!merged || typeof merged !== 'object') return;
+    const enCurso = (currentOrder && orders[currentOrder]) ? orders[currentOrder] : null;
+    orders = merged.orders || {};
+    trackingIndex = merged.trackingIndex || {};
+    (merged.closedIds || []).forEach(id => closedIds.add(id));
+    closedIds.forEach(id => {
+      if(orders[id]) delete orders[id];
+    });
+    Object.keys(trackingIndex).forEach(track => {
+      if(closedIds.has(trackingIndex[track])) delete trackingIndex[track];
+    });
+    if(enCurso && !closedIds.has(currentOrder)) orders[currentOrder] = enCurso;
+    el('statLoaded').textContent = Object.keys(orders).length;
+    saveState();
+  }
+
+  setInterval(()=>{ pullOrdersFromServer().then(m => { if(m) applyMergedOrders(m); }); }, 15000);
+
+  // ---------- PDFs subidos: IndexedDB ----------
+  const PDF_DB_NAME = 'packing_pdf_db';
+  const PDF_STORE = 'pdfs';
+  function openPdfDb(){
+    return new Promise((resolve, reject)=>{
+      const req = indexedDB.open(PDF_DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(PDF_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function getPdfLote(){
+    try{
+      const db = await openPdfDb();
+      return new Promise(resolve=>{
+        const tx = db.transaction(PDF_STORE, 'readonly');
+        const req = tx.objectStore(PDF_STORE).get('lote');
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+    }catch(e){ return []; }
+  }
+  async function savePdfLote(lote){
+    try{
+      const db = await openPdfDb();
+      return new Promise(resolve=>{
+        const tx = db.transaction(PDF_STORE, 'readwrite');
+        tx.objectStore(PDF_STORE).put(lote, 'lote');
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    }catch(e){ return false; }
+  }
+  async function addPdfBlob(file){
+    try{
+      const db = await openPdfDb();
+      const lote = await new Promise(resolve => {
+        const tx = db.transaction(PDF_STORE,'readonly');
+        const req = tx.objectStore(PDF_STORE).get('lote');
+        req.onsuccess = ()=> resolve(req.result || []);
+        req.onerror = ()=> resolve([]);
+      });
+      lote.push({ blob: file, name: file.name, savedAt: Date.now() });
+      await savePdfLote(lote);
+    }catch(e){}
+  }
+  async function clearPdfLote(){
+    await savePdfLote([]);
+  }
+  async function refreshViewPdfBtn(){
+    const lote = await getPdfLote();
+    el('viewPdfBtn').style.display = lote.length ? 'inline-block' : 'none';
+  }
+  refreshViewPdfBtn();
+
+  function renderPdfList(lote){
+    const list = el('pdfViewList');
+    list.innerHTML = '';
+    if(!lote.length){
+      list.innerHTML = '<div class="empty-note">Todavía no hay ningún PDF guardado en este dispositivo.</div>';
+      return;
+    }
+    lote.forEach(rec=>{
+      const btn = document.createElement('button');
+      btn.className = 'btn-ghost';
+      btn.style.cssText = 'display:block; width:100%; text-align:left; margin-bottom:6px;';
+      btn.textContent = '📄 ' + rec.name;
+      btn.onclick = () => {
+        el('pdfViewFrame').src = URL.createObjectURL(rec.blob);
+        el('pdfViewFrame').style.display = 'block';
+        list.style.display = 'none';
+      };
+      list.appendChild(btn);
+    });
+  }
+
+  el('viewPdfBtn').addEventListener('click', async ()=>{
+    const lote = await getPdfLote();
+    if(!lote.length){ alert('Todavía no hay ningún PDF guardado en este dispositivo.'); return; }
+    el('pdfViewFrame').src = '';
+    el('pdfViewFrame').style.display = 'none';
+    el('pdfViewList').style.display = 'block';
+    renderPdfList(lote);
+    el('pdfViewModal').style.display = 'flex';
+  });
+  el('pdfViewCloseBtn').addEventListener('click', ()=>{
+    el('pdfViewModal').style.display = 'none';
+    el('pdfViewFrame').src = '';
+  });
+
+  // ---------- Sound ----------
+  function beep(freqs, duration, type){
+    try{
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      let t = ctx.currentTime;
+      freqs.forEach((f,i)=>{
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0.18, t + i*duration/1000);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t + i*duration/1000);
+        osc.stop(t + (i+1)*duration/1000);
+      });
+    }catch(e){ /* audio not available, fail silently */ }
+  }
+  const soundOk = () => beep([880,1180], 120, 'sine');
+  const soundErr = () => beep([160,140], 420, 'sawtooth');
+  const soundPackageDone = () => beep([660,880,1320], 140, 'sine');
+
+  // ---------- Notifications ----------
+  if('Notification' in window && Notification.permission === 'default'){
+    document.addEventListener('click', function pedirPermisoNotif(){
+      Notification.requestPermission();
+      document.removeEventListener('click', pedirPermisoNotif);
+    }, { once:true });
+  }
+
+  function notifyClosed(pedido){
+    try{
+      if('Notification' in window && Notification.permission === 'granted'){
+        new Notification('Pedido cerrado', { body: 'Pedido ' + pedido + ' verificado y listo para despachar.' });
+      }
+    }catch(e){ /* notificaciones no disponibles */ }
+  }
+
+  function celebrateClose(pedido){
+    soundPackageDone();
+    notifyClosed(pedido);
+    const box = el('closeCelebrate');
+    el('closeCelebrateSub').textContent = 'Pedido ' + pedido + ' — todos los productos verificados.';
+    box.style.display = 'flex';
+    clearTimeout(celebrateClose._t);
+    celebrateClose._t = setTimeout(()=>{ box.style.display = 'none'; }, 1400);
+  }
+
+  // ---------- Helpers ----------
+  function slugify(text){
+    return (text||'')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+      .toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+  }
+  function escapeHtml(str){
+    return String(str == null ? '' : str).replace(/[&<>"']/g, ch => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+    }[ch]));
+  }
+  function normalizeName(s){
+    return (s||'').trim().toLowerCase().replace(/\s+/g,' ');
+  }
+  function normalizeForMatch(s){
+    return (s||'').toLowerCase().replace(/[^a-z0-9áéíóúñ\s]/g,' ').replace(/\s+/g,' ').trim();
+  }
+
+  // ---------- groupLines ----------
+  function groupLines(items, excludeBigNumbers){
+    let filtered = items;
+    if(excludeBigNumbers){
+      filtered = items.filter(it =>
+        !(it.height > 14 && /^\d{1,3}$/.test(it.str.trim())) &&
+        !/^Unidad(es)?$/i.test(it.str.trim())
+      );
+    }
+    const rows = [];
+    filtered.forEach(it=>{
+      let row = rows.find(r => Math.abs(r.y - it.y) <= 3);
+      if(!row){ row = { y: it.y, items: [] }; rows.push(row); }
+      row.items.push(it);
+    });
+    rows.sort((a,b) => b.y - a.y);
+    rows.forEach(r => r.items.sort((a,b)=>a.x-b.x));
+    return rows.map(r => r.items.map(i=>i.str).join(' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+  }
+
+  // Marcador interno que separa dos productos distintos dentro de la misma
+  // etiqueta. No es texto real, nunca aparece en un PDF.
+  const PRODUCT_BOUNDARY = '\u0001PRODUCT_BOUNDARY\u0001';
+
+  // Igual que groupLines, pero además inserta PRODUCT_BOUNDARY entre dos
+  // renglones cuando el salto vertical entre ellos es mucho mayor que el
+  // interlineado normal. En estas etiquetas cada casilla (checkbox) reserva
+  // un bloque de alto fijo para su producto — así que el salto entre el
+  // último renglón de un producto y el primer renglón del siguiente es
+  // consistentemente ~2-3x más grande que el interlineado dentro de un mismo
+  // producto, incluso cuando el producto no tiene ninguna línea de atributo
+  // que lo delate por texto. Esto es más confiable que adivinar por el
+  // contenido de la línea.
+  function groupLinesWithBoundaries(items, excludeBigNumbers){
+    let filtered = items;
+    if(excludeBigNumbers){
+      filtered = items.filter(it =>
+        !(it.height > 14 && /^\d{1,3}$/.test(it.str.trim())) &&
+        !/^Unidad(es)?$/i.test(it.str.trim())
+      );
+    }
+    const rows = [];
+    filtered.forEach(it=>{
+      let row = rows.find(r => Math.abs(r.y - it.y) <= 3);
+      if(!row){ row = { y: it.y, items: [] }; rows.push(row); }
+      row.items.push(it);
+    });
+    rows.sort((a,b) => b.y - a.y);
+    rows.forEach(r => r.items.sort((a,b)=>a.x-b.x));
+    const lineRows = rows
+      .map(r => ({ y: r.y, text: r.items.map(i=>i.str).join(' ').replace(/\s+/g,' ').trim() }))
+      .filter(r => r.text);
+
+    // El bloque de cabecera ("Pack ID...", "Recorta esta parte...") suele
+    // tener un interlineado más apretado que el cuerpo del producto — si lo
+    // dejamos entrar al cálculo del salto mínimo, ensucia el umbral. Lo
+    // excluimos solo para ESTE cálculo (sigue en el output; parseProductLines
+    // ya lo filtra por su cuenta).
+    const isHeaderLine = l => /^Pack ID|^Venta ID|^Venta:/i.test(l) || /Recorta esta parte/i.test(l) || /paquete viaje seguro/i.test(l);
+    const bodyRows = lineRows.filter(r => !isHeaderLine(r.text));
+
+    const gaps = [];
+    for(let i = 1; i < bodyRows.length; i++){
+      const g = bodyRows[i-1].y - bodyRows[i].y;
+      if(g > 0) gaps.push(g);
+    }
+    const minGap = gaps.length ? Math.min(...gaps) : 0;
+    const boundaryThreshold = minGap > 0 ? minGap * 1.6 : Infinity;
+
+    const out = [];
+    lineRows.forEach((r, i) => {
+      if(i > 0 && !isHeaderLine(r.text) && !isHeaderLine(lineRows[i-1].text)){
+        const gap = lineRows[i-1].y - r.y;
+        if(gap > boundaryThreshold){
+          out.push(PRODUCT_BOUNDARY);
+        }
+      }
+      out.push(r.text);
+    });
+    return out;
+  }
+
+  // ---------- parseProductLines ----------
+  function parseProductLines(lines){
+    const body = lines.filter(l =>
+      !/^Pack ID|^Venta ID|^Venta:/i.test(l) && !/Recorta esta parte/i.test(l) && !/paquete viaje seguro/i.test(l)
+    );
+
+    const attrRe = /^(Formato|Tipo de|Tipo de envase|Color|Talla|Modelo|Marca|Material|Medida|Sabor|Agregado|Tamaño|Voltaje|Potencia|Capacidad|Ingrediente|Fragancia|Ingrediente destacado|Composición|Contenido|Ingredientes|Componentes)\b/i;
+    const productos = [];
+    let titleBuffer = [];
+
+    function cerrarPendienteAsProducto(cantidad = null){
+      const sobrante = titleBuffer.map(s => (s||'')).filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+      if(sobrante){
+        productos.push({ producto: sobrante, cantidad: cantidad, sku: slugify(sobrante) });
+      }
+      titleBuffer = [];
+    }
+
+    function normSeg(s){ return (s||'').replace(/^[\|\:\-\s]+|[\|\:\s]+$/g,'').trim(); }
+
+    // Solo PRODUCT_BOUNDARY (el salto vertical real entre casillas del PDF)
+    // marca el inicio de un producto nuevo. Cualquier línea que llegue con el
+    // buffer vacío SIN haber cruzado ese marcador (por ejemplo, porque el
+    // producto anterior se cerró a mitad de etiqueta por su "N u." explícito)
+    // sigue perteneciendo al producto que se acaba de cerrar — sea o no una
+    // línea que "parece" atributo. Esto evita romper listas largas (ej.
+    // "Ingrediente destacado: azúcar, glucosa, agua, gelatina, ...") que se
+    // cortan en varias líneas de texto libre sin volver a repetir la palabra
+    // clave del atributo.
+    let expectingNewProduct = true;
+
+    body.forEach(lineRaw => {
+      if(lineRaw === PRODUCT_BOUNDARY){
+        cerrarPendienteAsProducto();
+        expectingNewProduct = true;
+        return;
+      }
+
+      let line = String(lineRaw || '').trim();
+      if(!line) return;
+
+      const parts = line.split(/\s*\|\s*/).map(p => p.trim()).filter(Boolean);
+      if(parts.length === 0) return;
+
+      if(/^\d{6,}\s+/.test(parts[0])){
+        parts[0] = parts[0].replace(/^\d{6,}\s+/, '').trim();
+      }
+
+      let foundUnit = null;
+      for(let i = parts.length - 1; i >= 0; i--){
+        const m = parts[i].match(/^\s*(\d{1,4})\s*u\.?\s*$/i);
+        if(m){
+          foundUnit = parseInt(m[1], 10);
+          parts.splice(i, 1);
+          break;
+        }
+      }
+
+      if(titleBuffer.length === 0 && !expectingNewProduct && productos.length > 0){
+        const attrLine = parts.map(normSeg).filter(Boolean).join(' | ');
+        const last = productos[productos.length - 1];
+        if(attrLine && !last.producto.includes(attrLine)){
+          last.producto = last.producto + ' | ' + attrLine;
+          last.sku = slugify(last.producto);
+        }
+        if(foundUnit !== null){
+          // "N u." apareciendo en una línea de continuación es raro, pero si
+          // pasa, lo tratamos como el cierre explícito de este mismo producto.
+          last.cantidad = foundUnit;
+        }
+        return;
+      }
+
+      const firstSeg = normSeg(parts.shift() || '');
+      if(firstSeg) titleBuffer.push(firstSeg);
+      expectingNewProduct = false;
+
+      parts.forEach(segRaw => {
+        const seg = normSeg(segRaw);
+        if(!seg) return;
+        if(/^SKU[:\s]/i.test(seg) || (/^[A-Z0-9\-_]{6,}$/i.test(seg) && seg.length >= 6 && /\d/.test(seg))){
+          cerrarPendienteAsProducto();
+          titleBuffer.push(seg);
+        } else if(attrRe.test(seg)){
+          titleBuffer.push(seg);
+        } else {
+          titleBuffer.push(seg);
+        }
+      });
+
+      if(foundUnit !== null){
+        cerrarPendienteAsProducto(foundUnit);
+        expectingNewProduct = false;
+      }
+    });
+
+    if(titleBuffer.length) cerrarPendienteAsProducto(null);
+    return productos;
+  }
+
+  // ---------- mergeAttributeRows ----------
+  function mergeAttributeRows(rows){
+    const attributeRe = /^(Ingrediente destacado|Ingrediente|Fragancia|Sabor|Agregado|Tipo de envase|Tipo de|Tamañ|Tamaño de la raza|Color|Talla|Formato|Marca|Medida|Voltaje|Potencia|Capacidad|Composición|Contenido|Ingredientes|Componentes)\b/i;
+    const out = [];
+    for (let i = 0; i < rows.length; i++){
+      const r = rows[i];
+      if(!r || r.error){
+        out.push(r);
+        continue;
+      }
+      const prod = (r.producto || '').trim();
+      if(prod && attributeRe.test(prod)){
+        let merged = false;
+        for(let j = out.length - 1; j >= 0; j--){
+          if(!out[j] || out[j].error) continue;
+          if(out[j].pedido === r.pedido){
+            out[j].producto = (out[j].producto || '').trim();
+            if(!out[j].producto.includes(prod)){
+              out[j].producto = out[j].producto + ' | ' + prod;
+              out[j].sku = slugify(out[j].producto);
+            }
+            // Una línea de atributo (Fragancia, Ingrediente destacado, etc.) no es un
+            // producto adicional — no debe sumar cantidad al producto al que se junta.
+            if(!out[j].tracking && r.tracking) out[j].tracking = r.tracking;
+            merged = true;
+            break;
+          }
+        }
+        if(!merged){
+          out.push(r);
+        }
+      } else {
+        out.push(r);
+      }
+    }
+    return out;
+  }
+
+  // ---------- mergeRowsByPedidoAndRaw ----------
+  function mergeRowsByPedidoAndRaw(rows){
+    const map = Object.create(null);
+    rows.forEach(r => {
+      const pedido = r.pedido || '';
+      const raw = r.raw || '';
+      const key = pedido + '||' + raw;
+      if(!map[key]){
+        map[key] = Object.assign({}, r);
+        map[key].cantidad = (map[key].cantidad ? parseInt(map[key].cantidad,10) || 0 : 0);
+      } else {
+        const prev = map[key];
+        const name = (r.producto || '').trim();
+        if(name){
+          if(!prev.producto.includes(name)){
+            const sep = prev.producto.includes('|') ? ' | ' : ' + ';
+            prev.producto = (prev.producto || '').trim() + sep + name;
+            prev.sku = slugify(prev.producto);
+          }
+        }
+        const add = r.cantidad ? (parseInt(r.cantidad,10) || 0) : 0;
+        prev.cantidad = (prev.cantidad || 0) + add;
+        if(!prev.tracking && r.tracking) prev.tracking = r.tracking;
+        if(prev.cantidad && prev.error) prev.error = null;
+      }
+    });
+    return Object.keys(map).map(k => map[k]);
+  }
+
+  // ---------- mergeSimilarProductRows ----------
+  function mergeSimilarProductRows(rows){
+    const byPedido = {};
+    rows.forEach((r, idx) => {
+      const pedido = r.pedido || '';
+      if(!byPedido[pedido]) byPedido[pedido] = [];
+      byPedido[pedido].push({ r, idx });
+    });
+
+    const out = [];
+    Object.keys(byPedido).forEach(pedido => {
+      const list = byPedido[pedido].map(x => Object.assign({}, x.r));
+      const used = new Array(list.length).fill(false);
+
+      for(let i=0;i<list.length;i++){
+        if(used[i]) continue;
+        let base = list[i];
+        const baseNorm = normalizeForMatch(base.producto || '');
+        for(let j=i+1;j<list.length;j++){
+          if(used[j]) continue;
+          const other = list[j];
+          const otherNorm = normalizeForMatch(other.producto || '');
+          if(!baseNorm || !otherNorm) continue;
+          if(baseNorm.includes(otherNorm) || otherNorm.includes(baseNorm)){
+            if(other.producto.length > base.producto.length) base.producto = other.producto;
+            base.sku = slugify(base.producto);
+            const add = (parseInt(other.cantidad,10) || 0);
+            base.cantidad = (parseInt(base.cantidad,10) || 0) + add;
+            if(!base.tracking && other.tracking) base.tracking = other.tracking;
+            used[j] = true;
+          } else {
+            const aTokens = baseNorm.split(' ').filter(Boolean);
+            const bTokens = otherNorm.split(' ').filter(Boolean);
+            if(aTokens.length && bTokens.length){
+              const common = aTokens.filter(t=>bTokens.includes(t)).length;
+              const ratio = common / Math.min(aTokens.length, bTokens.length);
+              if(ratio >= 0.7){
+                if(other.producto.length > base.producto.length) base.producto = other.producto;
+                base.sku = slugify(base.producto);
+                const add = (parseInt(other.cantidad,10) || 0);
+                base.cantidad = (parseInt(base.cantidad,10) || 0) + add;
+                if(!base.tracking && other.tracking) base.tracking = other.tracking;
+                used[j] = true;
+              }
+            }
+          }
+        }
+        out.push(base);
+        used[i] = true;
+      }
+    });
+    return out;
+  }
+
+  // ---------- mergePlusVariants ----------
+  function mergePlusVariants(rows){
+    const byPedido = {};
+    rows.forEach((r, idx)=>{
+      const pedido = r.pedido || '';
+      if(!byPedido[pedido]) byPedido[pedido] = [];
+      byPedido[pedido].push({ r, idx });
+    });
+    const consumed = new Set();
+    const out = [];
+
+    Object.keys(byPedido).forEach(pedido=>{
+      const list = byPedido[pedido];
+      list.forEach(({r, idx})=>{
+        if(consumed.has(idx) || !(r && r.producto)) return;
+        const name = (r.producto || '');
+        if(name.includes('+')){
+          const parts = name.split('+').map(s=>s.trim().toLowerCase()).filter(Boolean);
+          parts.forEach(part=>{
+            list.forEach(({r:other, idx:oidx})=>{
+              if(oidx === idx || consumed.has(oidx)) return;
+              const oname = (other.producto||'').trim().toLowerCase();
+              if(oname === part){
+                const add = parseInt(other.cantidad,10) || 0;
+                r.cantidad = (parseInt(r.cantidad,10) || 0) + add;
+                consumed.add(oidx);
+              }
+            });
+          });
+          r.sku = slugify(r.producto);
+        }
+      });
+      list.forEach(({r, idx})=>{
+        if(!consumed.has(idx)) out.push(r);
+      });
+    });
+    return out;
+  }
+
+  // ---------- mergeShortFragments ----------
+  function mergeShortFragments(rows){
+    const tokensToAbsorb = ['plus','plus.','pack','kit','set'];
+    const out = [];
+    for(let i=0;i<rows.length;i++){
+      const r = rows[i];
+      if(!r || r.error){ out.push(r); continue; }
+      const prod = (r.producto || '').trim();
+      const wordCount = prod.split(/\s+/).filter(Boolean).length;
+      const normalized = prod.replace(/[^\wáéíóúñÁÉÍÓÚÑ\-]/g,'').toLowerCase();
+      if((wordCount <= 1 && tokensToAbsorb.includes(normalized)) || (prod.length < 6 && wordCount <= 2)){
+        let merged = false;
+        for(let j = out.length - 1; j >= 0; j--){
+          if(!out[j] || out[j].error) continue;
+          if(out[j].pedido === r.pedido){
+            out[j].producto = (out[j].producto || '').trim() + ' ' + prod;
+            out[j].sku = slugify(out[j].producto);
+            const add = parseInt(r.cantidad,10) || 0;
+            if(add > 0) out[j].cantidad = (parseInt(out[j].cantidad,10) || 0) + add;
+            if(!out[j].tracking && r.tracking) out[j].tracking = r.tracking;
+            merged = true;
+            break;
+          }
+        }
+        if(!merged){
+          out.push(r);
+        }
+      } else {
+        out.push(r);
+      }
+    }
+    return out;
+  }
+
+  // ---------- mergeDuplicateRows ----------
+ // Reemplaza la lógica de suma por "max" para evitar acumular cantidades duplicadas
+function mergeDuplicateRows(rows){
+  const map = Object.create(null);
+  rows.forEach(r=>{
+    const pedido = r.pedido || '';
+    const skuKey = (r.sku || slugify(r.producto || '') || '').toString();
+    const key = pedido + '|' + skuKey;
+    const incomingQty = (typeof r.cantidad === 'number' && !isNaN(r.cantidad)) ? r.cantidad : (r.cantidad ? parseInt(r.cantidad,10) || 0 : 0);
+    if(!map[key]){
+      map[key] = Object.assign({}, r);
+      map[key].cantidad = incomingQty;
+    } else {
+      // en vez de sumar, conservamos la mayor cantidad (o podrías conservar la primera)
+      map[key].cantidad = Math.max(map[key].cantidad || 0, incomingQty);
+      if(!map[key].tracking && r.tracking) map[key].tracking = r.tracking;
+      if((r.producto||'').length > (map[key].producto||'').length) map[key].producto = r.producto;
+    }
+  });
+  return Object.keys(map).map(k => map[k]);
+}
+
+  // ---------- extractRowsFromPdfFile ----------
+  if(typeof pdfjsLib !== 'undefined'){
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  async function extractRowsFromPdfFile(file){
+    const buf = await file.arrayBuffer();
+    const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+    const rows = [];
+
+    for(let p=1; p<=doc.numPages; p++){
+      el('pdfStatus').textContent = `Leyendo etiqueta ${p} de ${doc.numPages}…`;
+      const page = await doc.getPage(p);
+      const content = await page.getTextContent();
+      const items = content.items.map(it => ({
+        str: it.str, x: it.transform[4], y: it.transform[5], height: it.height || 0
+      }));
+
+      const lines = groupLines(items, false);
+      const fullText = lines.join('\n');
+
+      const pedidoMatch = fullText.match(/(?:Pack ID|Venta ID|Venta):\s*([\d\s]{8,20})/i);
+      const pedido = pedidoMatch ? pedidoMatch[1].replace(/\s+/g,'') : null;
+      if(!pedido){
+        rows.push({ pedido:'', sku:'', producto:'', cantidad:null, tracking:'', error:`No se encontró "Pack ID" en la página ${p}.`, raw:`(página ${p})` });
+        continue;
+      }
+
+      // tracking
+      let tracking = '';
+      const dIdx = lines.findIndex(l => /Despachar:/i.test(l));
+      if(dIdx !== -1){
+        for(let k = dIdx + 1; k < Math.min(dIdx + 8, lines.length); k++){
+          const candidate = lines[k].trim();
+          const digitsOnly = candidate.replace(/[^\d]/g, '');
+          if(/^[\d\s]+$/.test(candidate) && digitsOnly.length >= 9 && digitsOnly.length <= 13){
+            tracking = digitsOnly;
+            break;
+          }
+        }
+      }
+      if(!tracking){
+        const envioLine = lines.find(l => /^Env[ií]o:/i.test(l.trim()));
+        if(envioLine){
+          const digits = envioLine.replace(/^Env[ií]o:/i, '').replace(/[^\d]/g,'');
+          if(digits.length >= 6) tracking = digits;
+        }
+      }
+
+      // box quantity
+      let boxQty = null;
+      const uIdx = lines.findIndex(l => /^Unidad(es)?$/i.test(l.trim()));
+      if(uIdx !== -1){
+        for(let k = Math.max(0, uIdx - 3); k <= Math.min(lines.length - 1, uIdx + 3); k++){
+          if(/^\d{1,3}$/.test(lines[k].trim())){ boxQty = parseInt(lines[k].trim()); break; }
+        }
+      }
+
+      // find marker for remitente block
+      function normalizaRemitente(str){
+        return str.replace(/#\d[\d\s]*$/, '').trim().toUpperCase();
+      }
+      function esNombreAutoduplicado(str){
+        const s = normalizaRemitente(str);
+        const words = s.split(/\s+/).filter(Boolean);
+        if(words.length < 2 || words.length % 2 !== 0) return false;
+        const half = words.length / 2;
+        const first = words.slice(0, half).join(' ');
+        const second = words.slice(half).join(' ');
+        return first.length > 0 && first === second;
+      }
+
+      let marker = items.find((it, i) => {
+        if(esNombreAutoduplicado(it.str)) return true;
+        const next = items[i+1];
+        return next && normalizaRemitente(it.str) === normalizaRemitente(next.str) && normalizaRemitente(it.str).length > 0;
+      });
+      if(!marker && REMITENTE_NOMBRE){
+        marker = items.find(it => it.str.toUpperCase().includes(REMITENTE_NOMBRE.toUpperCase()));
+      }
+      if(!marker){
+        marker = items.find(it => it.str.includes('Remitente'));
+      }
+      if(!marker){
+        marker = items.find(it => /#\d{6,}/.test(it.str));
+      }
+
+      let productItems;
+      if(marker){
+        productItems = items.filter(it => it.y > marker.y + 3);
+      } else {
+        const packIdIdxs = [];
+        items.forEach((it, i) => { if(/Pack ID|Venta ID|Venta:/i.test(it.str)) packIdIdxs.push(i); });
+        const cutIdx = packIdIdxs.length >= 2 ? packIdIdxs[1] : items.length;
+        productItems = items.slice(0, cutIdx);
+      }
+      const cleanLines = groupLinesWithBoundaries(productItems, true);
+      let productos = parseProductLines(cleanLines);
+
+      const attrOnlyRe = /^(Formato|Tipo de|Tipo de envase|Color|Talla|Modelo|Marca|Material|Medida|Sabor|Agregado|Tamaño|Voltaje|Potencia|Capacidad|Ingrediente|Fragancia|Ingrediente destacado|Composición|Contenido|Ingredientes|Componentes)\b/i;
+      productos.forEach(prod=>{
+        if(prod.cantidad === null && !attrOnlyRe.test((prod.producto||'').trim())){
+          prod.cantidad = productos.length === 1 ? (boxQty || 1) : 1;
+        }
+      });
+
+      if(!productos.length && cleanLines.length){
+        const body = cleanLines.filter(l =>
+          l !== PRODUCT_BOUNDARY && !/^Pack ID|^Venta ID|^Venta:/i.test(l) && !/Recorta esta parte/i.test(l) && !/paquete viaje seguro/i.test(l)
+        );
+        if(body.length){
+          const producto = body.join(' ').replace(/\s+/g,' ').trim();
+          productos = [{ producto, cantidad: boxQty || 1, sku: slugify(producto) }];
+        }
+      }
+
+      if(!productos.length){
+        rows.push({ pedido, sku:'', producto:'', cantidad:null, tracking, error:'No se pudo identificar el/los producto(s) de esta etiqueta — completalo a mano.', raw:`(página ${p})` });
+        continue;
+      }
+
+      productos.forEach((prod, prodIdx)=>{
+        const cantidad = prod.cantidad && prod.cantidad > 0 ? prod.cantidad : null;
+        let error = null;
+        if(!prod.producto) error = 'Falta el nombre del producto.';
+        else if(!cantidad) error = 'La cantidad no es un número válido.';
+        // Si hay más de un producto en la misma etiqueta, cada uno necesita un
+        // "raw" distinto — si no, mergeRowsByPedidoAndRaw (que junta filas con
+        // el mismo pedido + raw) los vuelve a pegar en una sola fila.
+        const rawLabel = productos.length > 1 ? `(página ${p}, producto ${prodIdx + 1})` : `(página ${p})`;
+        rows.push({ pedido, sku: prod.sku, producto: prod.producto, cantidad, tracking, error, raw: rawLabel });
+      });
+    }
+    return rows;
+  }
+
+  // ---------- PDF upload listener (pipeline actualizado) ----------
+  // Evita que el navegador abra el PDF si se suelta fuera de la zona de carga.
+  window.addEventListener('dragover', (e)=>{ e.preventDefault(); });
+  window.addEventListener('drop', (e)=>{ e.preventDefault(); });
+
+  async function handlePdfFiles(files){
+    if(!files.length) return;
+    if(typeof pdfjsLib === 'undefined'){
+      el('pdfStatus').textContent = 'No se pudo cargar el lector de PDF (requiere conexión a internet la primera vez).';
+      return;
+    }
+    el('pdfBtn').disabled = true;
+    let allRows = [];
+    try{
+      for(let i=0; i<files.length; i++){
+        const file = files[i];
+        el('pdfStatus').textContent = files.length > 1
+          ? `Leyendo PDF ${i+1} de ${files.length} (${file.name})…`
+          : 'Leyendo PDF…';
+        try{
+          const rows = await extractRowsFromPdfFile(file);
+          allRows = allRows.concat(rows);
+          await addPdfBlob(file);
+        }catch(err){
+          allRows.push({ pedido:'', sku:'', producto:'', cantidad:null, tracking:'',
+            error: `No se pudo leer "${file.name}" (¿es un PDF de etiquetas válido?). ` + (err && err.message ? err.message : ''),
+            raw: file.name });
+        }
+      }
+      await refreshViewPdfBtn();
+      el('pdfStatus').textContent = '';
+
+      // Pipeline robusto:
+      const mergedByRaw = mergeRowsByPedidoAndRaw(allRows);
+      const withAttrsMerged = mergeAttributeRows(mergedByRaw);
+      const similarMerged = mergeSimilarProductRows(withAttrsMerged);
+      const fixedPlus = mergePlusVariants(similarMerged);
+      const fixedShorts = mergeShortFragments(fixedPlus);
+      const deduped = mergeDuplicateRows(fixedShorts);
+      showPreviewRows(aplicarExcepcionesCantidad(deduped));
+    }finally{
+      el('pdfBtn').disabled = false;
+    }
+  }
+  el('pdfBtn').onclick = () => el('pdfInput').click();
+  el('pdfInput').addEventListener('change', async (e)=>{
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    await handlePdfFiles(files);
+  });
+
+  // Arrastrar y soltar PDFs sobre el panel de carga.
+  const pdfDropZone = el('loaderPanel');
+  let pdfDragDepth = 0;
+  pdfDropZone.addEventListener('dragenter', (e)=>{
+    if(!Array.from(e.dataTransfer.types || []).includes('Files')) return;
+    e.preventDefault();
+    pdfDragDepth++;
+    pdfDropZone.classList.add('drag-over');
+  });
+  pdfDropZone.addEventListener('dragover', (e)=>{
+    if(!Array.from(e.dataTransfer.types || []).includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  pdfDropZone.addEventListener('dragleave', (e)=>{
+    pdfDragDepth = Math.max(0, pdfDragDepth - 1);
+    if(pdfDragDepth === 0) pdfDropZone.classList.remove('drag-over');
+  });
+  pdfDropZone.addEventListener('drop', async (e)=>{
+    e.preventDefault();
+    pdfDragDepth = 0;
+    pdfDropZone.classList.remove('drag-over');
+    if(el('pdfBtn').disabled) return; // ya hay un lote procesándose
+    const dropped = Array.from(e.dataTransfer.files || []);
+    const pdfs = dropped.filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+    if(!pdfs.length){
+      el('pdfStatus').textContent = 'Soltá solo archivos PDF.';
+      return;
+    }
+    await handlePdfFiles(pdfs);
+  });
+
+  // ---------- Preview / edición ----------
+  let pendingRows = [];
+
+  function revalidateRow(r){
+    r.cantidad = parseInt(r.cantidad);
+    if(!r.pedido) r.error = 'Falta el número de pedido.';
+    else if(!r.producto) r.error = 'Falta el nombre del producto.';
+    else if(!r.cantidad || isNaN(r.cantidad) || r.cantidad <= 0) r.error = 'La cantidad no es un número válido.';
+    else r.error = null;
+  }
+
+  function refreshPreviewSummary(){
+    const errCount = pendingRows.filter(r=>r.error).length;
+    const okCount = pendingRows.length - errCount;
+    const pedidoSet = new Set(pendingRows.filter(r=>!r.error).map(r=>r.pedido));
+    el('previewSummary').innerHTML = `
+      <span class="ok">${pedidoSet.size} pedido(s) válidos</span>
+      <span class="ok">${okCount} producto(s) OK</span>
+      ${errCount ? `<span class="bad">${errCount} fila(s) con error — no se van a cargar</span>` : ''}`;
+    el('previewConfirmBtn').disabled = pedidoSet.size === 0;
+  }
+
+  function renderPreviewRows(){
+    const body = el('previewBody');
+    body.innerHTML = '';
+    if(!pendingRows.length){
+      body.innerHTML = `<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:20px;">No se detectó ninguna fila válida. Revisá el formato.</td></tr>`;
+      return;
+    }
+    pendingRows.forEach((r, idx)=>{
+      const tr = document.createElement('tr');
+      if(r.error) tr.className = 'rowErr';
+      tr.innerHTML = `
+        <td><input data-field="pedido" value="${escapeHtml(r.pedido || '')}"></td>
+        <td>
+          <input data-field="producto" value="${escapeHtml(r.producto || '')}">
+          ${r.error ? `<span class="errMsg">${escapeHtml(r.error)}</span>` : ''}
+        </td>
+        <td>
+          <input data-field="cantidad" class="qtyInput" type="number" min="1" value="${r.cantidad ?? ''}">
+          ${r.excepcionAplicada ? `<span class="errMsg" style="color:var(--green-deep);">×${r.excepcionAplicada} por excepción cargada</span>` : ''}
+        </td>
+        <td><input data-field="tracking" value="${escapeHtml(r.tracking || '')}"></td>
+        <td><button class="rowDel" title="Quitar esta fila">✕</button></td>`;
+      tr.querySelectorAll('input').forEach(inp=>{
+        inp.addEventListener('change', ()=>{
+          pendingRows[idx][inp.dataset.field] = inp.value.trim();
+          revalidateRow(pendingRows[idx]);
+          tr.classList.toggle('rowErr', !!pendingRows[idx].error);
+          refreshPreviewSummary();
+        });
+      });
+      tr.querySelector('.rowDel').addEventListener('click', ()=>{
+        pendingRows.splice(idx, 1);
+        renderPreviewRows();
+        refreshPreviewSummary();
+      });
+      body.appendChild(tr);
+    });
+  }
+
+  function showPreviewRows(rows){
+    pendingRows = rows;
+    renderPreviewRows();
+    refreshPreviewSummary();
+    el('loaderPanel').style.display = 'none';
+    el('restorePanel').style.display = 'none';
+    el('previewPanel').style.display = 'block';
+  }
+
+  el('previewConfirmBtn').onclick = () => { if(!el('previewConfirmBtn').disabled) commitOrders(); };
+  el('previewBackBtn').onclick = () => {
+    el('previewPanel').style.display = 'none';
+    el('loaderPanel').style.display = 'block';
+  };
+
+  // ---------- rows -> orders ----------
+  function rowsToOrders(rows){
+    const data = {};
+    rows.forEach(r=>{
+      if(r.error) return;
+      if(!data[r.pedido]) data[r.pedido] = { tracking: r.tracking || '', items: [] };
+      if(r.tracking) data[r.pedido].tracking = r.tracking;
+      data[r.pedido].items.push({ sku: r.sku, producto: r.producto, cantidad: r.cantidad, remaining: r.cantidad });
+    });
+    return data;
+  }
+
+  // ---------- Commit orders into pool ----------
+  function commitOrders(){
+    const parsed = rowsToOrders(pendingRows);
+    let omitidosPorCerrados = 0;
+    Object.keys(parsed).forEach(pedido=>{
+      if(closedIds.has(pedido)){
+        omitidosPorCerrados++;
+        return;
+      }
+      if(!orders[pedido]){
+        orders[pedido] = parsed[pedido];
+      } else {
+        parsed[pedido].items.forEach(newItem=>{
+          const yaExiste = orders[pedido].items.some(it =>
+            it.sku === newItem.sku || normalizeName(it.producto) === normalizeName(newItem.producto)
+          );
+          if(!yaExiste) orders[pedido].items.push(newItem);
+        });
+        if(parsed[pedido].tracking) orders[pedido].tracking = parsed[pedido].tracking;
+      }
+      if(orders[pedido].tracking) trackingIndex[orders[pedido].tracking] = pedido;
+    });
+    if(omitidosPorCerrados > 0){
+      alert(omitidosPorCerrados + ' pedido(s) de este PDF ya habían sido empacados y cerrados antes, así que no se volvieron a cargar.');
+    }
+    const count = Object.keys(orders).length;
+    el('statLoaded').textContent = count;
+    el('previewPanel').style.display = 'none';
+    el('scanPanel').style.display = 'block';
+    el('statusDot').style.background = 'var(--green)';
+    el('statusDot').style.boxShadow = '0 0 10px var(--green)';
+    saveState();
+    pushOrdersToServer();
+    focusEtiqueta();
+  }
+
+  // ---------- Load / Reset buttons ----------
+  el('loadBtn').onclick = () => {
+    el('orderPanel').style.display = 'none';
+    el('scanPanel').style.display = 'none';
+    el('catalogPanel').style.display = 'none';
+    el('previewPanel').style.display = 'none';
+    el('restorePanel').style.display = 'none';
+    el('pdfStatus').textContent = '';
+    el('loaderPanel').style.display = 'block';
+  };
+
+  el('resetBtn').onclick = () => {
+    if(confirm('Esto borra la lista cargada y el contador del día. ¿Confirmás?')){
+      pushRemovedOrders(Object.keys(orders));
+
+      orders = {}; trackingIndex = {}; currentOrder = null; stats = {done:0, err:0}; closedIds = new Set();
+      clearState();
+      clearPdfLote();
+      el('viewPdfBtn').style.display = 'none';
+      el('statLoaded').textContent = '0';
+      el('statDone').textContent = '0';
+      el('statErr').textContent = '0';
+      el('orderPanel').style.display = 'none';
+      el('scanPanel').style.display = 'none';
+      el('catalogPanel').style.display = 'none';
+      el('previewPanel').style.display = 'none';
+      el('restorePanel').style.display = 'none';
+      el('loaderPanel').style.display = 'block';
+      el('statusDot').style.background = 'var(--accent)';
+      el('statusDot').style.boxShadow = '0 0 10px var(--accent)';
+    }
+  };
+
+  el('resetAllBtn').onclick = () => {
+    if(!confirm('Esto borra TODO, incluido el historial de pedidos ya cerrados en el servidor — compartido con todas las estaciones. Un pedido que ya se empacó de verdad podría volver a quedar disponible. ¿Usás esto solo para pruebas, no en operación real?')) return;
+    if(!confirm('Confirmá una vez más: esto afecta a TODOS los dispositivos conectados, no solo a este. ¿Seguro que querés continuar?')) return;
+
+    fetch(ORDERS_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clearClosedIds: true, removedIds: Object.keys(orders) })
+    }).then(r => r.ok ? r.json() : null).then(merged => {
+      orders = {}; trackingIndex = {}; currentOrder = null; stats = {done:0, err:0}; closedIds = new Set();
+      clearState();
+      clearPdfLote();
+      el('viewPdfBtn').style.display = 'none';
+      el('statLoaded').textContent = '0';
+      el('statDone').textContent = '0';
+      el('statErr').textContent = '0';
+      el('orderPanel').style.display = 'none';
+      el('scanPanel').style.display = 'none';
+      el('catalogPanel').style.display = 'none';
+      el('previewPanel').style.display = 'none';
+      el('restorePanel').style.display = 'none';
+      el('loaderPanel').style.display = 'block';
+      el('statusDot').style.background = 'var(--accent)';
+      el('statusDot').style.boxShadow = '0 0 10px var(--accent)';
+      alert('Historial de cerrados borrado en el servidor. Todos los dispositivos van a quedar limpios en su próxima sincronización.');
+    }).catch(()=>{
+      alert('No se pudo contactar al servidor para borrar el historial. Probá de nuevo cuando tengas conexión.');
+    });
+  };
+
+  // ---------- Persistencia del progreso ----------
+  function saveState(){
+    try{
+      localStorage.setItem('packing_estado_dia_v1', JSON.stringify({ orders, trackingIndex, stats, closedIds: Array.from(closedIds) }));
+    }catch(e){ /* storage unavailable */ }
+  }
+  function clearState(){
+    try{ localStorage.removeItem('packing_estado_dia_v1'); }catch(e){}
+  }
+  function startScanning(){
+    el('restorePanel').style.display = 'none';
+    el('loaderPanel').style.display = 'none';
+    el('scanPanel').style.display = 'block';
+    el('statusDot').style.background = 'var(--green)';
+    el('statusDot').style.boxShadow = '0 0 10px var(--green)';
+    focusEtiqueta();
+  }
+  function tryRestoreOnStartup(){
+    let saved = null;
+    try{ saved = JSON.parse(localStorage.getItem('packing_estado_dia_v1') || 'null'); }catch(e){}
+    if(!saved || !saved.orders || Object.keys(saved.orders).length === 0){
+      pullOrdersFromServer().then(()=>{ if(Object.keys(orders).length > 0) startScanning(); });
+      return;
+    }
+    el('restLoaded').textContent = Object.keys(saved.orders).length;
+    el('restDone').textContent = (saved.stats && saved.stats.done) || 0;
+    el('loaderPanel').style.display = 'none';
+    el('restorePanel').style.display = 'block';
+    el('restoreContinueBtn').onclick = () => {
+      orders = saved.orders;
+      trackingIndex = saved.trackingIndex || {};
+      stats = saved.stats || {done:0, err:0};
+      closedIds = new Set(saved.closedIds || []);
+      el('statLoaded').textContent = Object.keys(orders).length;
+      el('statDone').textContent = stats.done;
+      el('statErr').textContent = stats.err;
+      startScanning();
+      pullOrdersFromServer();
+    };
+    el('restoreFreshBtn').onclick = () => {
+      clearState();
+      el('restorePanel').style.display = 'none';
+      el('loaderPanel').style.display = 'block';
+    };
+  }
+  tryRestoreOnStartup();
+
+  function focusEtiqueta(){
+    el('etiquetaInput').value = '';
+    el('etiquetaNote').textContent = '';
+    setTimeout(()=>el('etiquetaInput').focus(), 50);
+  }
+
+  // ---------- Etiqueta scan ----------
+  el('etiquetaInput').addEventListener('keydown', e=>{
+    if(e.key !== 'Enter') return;
+    let val = el('etiquetaInput').value.trim();
+    if(!val) return;
+
+    if(val.startsWith('{')){
+      try{
+        const parsed = JSON.parse(val);
+        if(parsed && parsed.id) val = String(parsed.id).trim();
+      }catch(e){ /* no era JSON válido */ }
+    }
+
+    let pedido = orders[val] ? val : (trackingIndex[val] || null);
+
+    const yaEstabaCerrado = closedIds.has(val) || (pedido && closedIds.has(pedido));
+    if(yaEstabaCerrado){
+      if(pedido){ delete orders[pedido]; el('statLoaded').textContent = Object.keys(orders).length; }
+      el('etiquetaNote').textContent = 'Este pedido ya fue cerrado y verificado — no se puede volver a escanear.';
+      el('etiquetaInput').value = '';
+      return;
+    }
+
+    if(!pedido){
+      el('etiquetaNote').textContent = 'No se encontró ningún pedido con ese código ("' + val + '"). Verificá el número o cargá la lista actualizada.';
+      el('etiquetaInput').value = '';
+      return;
+    }
+    currentOrder = pedido;
+    openOrder(pedido);
+  });
+
+  function openOrder(pedido){
+    el('scanPanel').style.display = 'none';
+    el('orderPanel').style.display = 'block';
+    el('pedidoId').textContent = 'Pedido ' + pedido;
+    el('productoInput').placeholder = 'Esperando escaneo de producto…';
+    renderChecklist();
+    el('closeBtn').classList.remove('ready');
+    setTimeout(()=>el('productoInput').focus(), 50);
+  }
+
+  function renderChecklist(){
+    const items = orders[currentOrder].items;
+    const box = el('checklist');
+    box.innerHTML = '';
+    items.forEach(it=>{
+      const done = it.remaining <= 0;
+      const div = document.createElement('div');
+      div.className = 'item' + (done ? ' done' : '');
+      div.innerHTML = `
+        <div class="name">
+          <span>${escapeHtml(it.producto)}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="qty">${it.cantidad - it.remaining}/${it.cantidad}</span>
+          <span class="check">${done ? '✓' : ''}</span>
+        </div>`;
+      box.appendChild(div);
+    });
+    const allDone = items.every(it=>it.remaining<=0);
+    el('closeBtn').classList.toggle('ready', allDone);
+  }
+
+  // ---------- Producto scan ----------
+  el('productoInput').addEventListener('keydown', e=>{
+    if(e.key !== 'Enter') return;
+    const val = el('productoInput').value.trim();
+    el('productoInput').value = '';
+    if(!val){
+      if(el('closeBtn').classList.contains('ready')) closePackage();
+      return;
+    }
+    if(!currentOrder) return;
+    resolveScan(val);
+  });
+
+  function resolveScan(codigo){
+    const items = orders[currentOrder].items;
+
+    const catEntry = catalog[codigo];
+    const nombresCat = (catEntry && catEntry.productos) ? catEntry.productos : [];
+
+    let candidate = null;
+    if(nombresCat.length){
+      const normsCat = nombresCat.map(normalizeName);
+      candidate = items.find(it => normsCat.includes(normalizeName(it.producto)));
+    }
+
+    if(candidate){
+      if(candidate.remaining > 0){
+        candidate.remaining -= 1;
+        renderChecklist();
+        flashOk(candidate.producto);
+        saveState();
+        return;
+      }
+      stats.err += 1;
+      el('statErr').textContent = stats.err;
+      flashErr('Este producto ya fue escaneado la cantidad completa para este pedido.');
+      return;
+    }
+
+    stats.err += 1;
+    el('statErr').textContent = stats.err;
+    if(nombresCat.length){
+      flashErr('Este producto (' + (nombresCat[0] || codigo) + ') no corresponde a ningún ítem de este pedido.');
+    } else {
+      flashErr('Este código de barras no está en el catálogo de productos. Agregalo desde "Catálogo de productos" y volvé a escanearlo.');
+    }
+  }
+
+  function flashOk(producto){
+    soundOk();
+    const toast = el('okToast');
+    el('okToastText').textContent = '✓ ' + producto;
+    toast.classList.add('show');
+    clearTimeout(flashOk._t);
+    flashOk._t = setTimeout(()=>toast.classList.remove('show'), 900);
+    const items = orders[currentOrder].items;
+    if(items.every(it=>it.remaining<=0)){
+      el('productoInput').placeholder = 'Pedido completo — presioná Enter para cerrar y pegar etiqueta';
+    }
+  }
+
+  function flashErr(msg){
+    soundErr();
+    const f = el('flash');
+    f.className = 'err';
+    el('flashTitle').textContent = '✕ NO CORRESPONDE';
+    el('flashSub').textContent = msg + ' — Verificá el producto antes de continuar.';
+    el('flashDismiss').style.display = 'inline-block';
+    f.style.display = 'flex';
+  }
+
+  function dismissFlash(){
+    el('flash').style.display = 'none';
+    el('productoInput').focus();
+  }
+  el('flashDismiss').onclick = dismissFlash;
+  document.addEventListener('keydown', (e)=>{
+    if(el('flash').style.display === 'flex' && (e.key === 'Enter' || e.key === 'Escape')){
+      e.preventDefault();
+      dismissFlash();
+    }
+  });
+
+  el('closeBtn').addEventListener('click', closePackage);
+
+  function closePackage(){
+    if(!el('closeBtn').classList.contains('ready')) return;
+    const pedidoCerrado = currentOrder;
+    stats.done += 1;
+    el('statDone').textContent = stats.done;
+    delete orders[currentOrder];
+    closedIds.add(pedidoCerrado);
+    el('statLoaded').textContent = Object.keys(orders).length;
+    currentOrder = null;
+    el('orderPanel').style.display = 'none';
+    el('scanPanel').style.display = 'block';
+    saveState();
+    pushOrdersToServer();
+    celebrateClose(pedidoCerrado);
+    focusEtiqueta();
+  }
+
+  el('stage').addEventListener('click', (e)=>{
+    if(el('scanPanel').style.display === 'block') el('etiquetaInput').focus();
+  });
+
+  // ---------- Camera scanning (Html5Qrcode) ----------
+  let html5QrCode = null;
+  let camTargetInput = null;
+  let camBusy = false;
+
+  function openCamera(targetInputId){
+    if(typeof Html5Qrcode === 'undefined'){
+      alert('No se pudo cargar el módulo de cámara (requiere conexión a internet la primera vez). Usá el lector físico o tecleá el código.');
+      return;
+    }
+    if(camBusy) return;
+    camTargetInput = targetInputId;
+    el('camWarn').style.display = 'none';
+    el('camModal').style.display = 'flex';
+    camBusy = true;
+    html5QrCode = new Html5Qrcode('reader');
+    const config = { fps: 12, qrbox: { width: 260, height: 140 } };
+    html5QrCode.start(
+      { facingMode: 'environment' },
+      config,
+      (decodedText) => {
+        const input = el(camTargetInput);
+        input.value = decodedText;
+        closeCamera(() => {
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        });
+      },
+      () => { /* ignore per-frame "not found" noise */ }
+    ).then(()=>{ camBusy = false; })
+    .catch(() => {
+      camBusy = false;
+      el('camWarn').style.display = 'block';
+    });
+  }
+
+  function closeCamera(afterClosed){
+    el('camModal').style.display = 'none';
+    const instance = html5QrCode;
+    html5QrCode = null;
+    if(!instance){
+      camBusy = false;
+      if(afterClosed) afterClosed();
+      return;
+    }
+    camBusy = true;
+    instance.stop()
+      .catch(()=>{})
+      .then(()=> instance.clear())
+      .catch(()=>{})
+      .finally(()=>{
+        camBusy = false;
+        const reader = el('reader');
+        if(reader) reader.innerHTML = '';
+        if(afterClosed) afterClosed();
+      });
+  }
+
+  el('camEtiquetaBtn').addEventListener('click', ()=>openCamera('etiquetaInput'));
+  el('camProductoBtn').addEventListener('click', ()=>openCamera('productoInput'));
+  el('camCloseBtn').addEventListener('click', ()=>closeCamera());
+
+  // ---------- Catalog UI ----------
+  const CATALOG_SOURCE_PANELS = ['loaderPanel', 'previewPanel', 'restorePanel', 'scanPanel', 'orderPanel'];
+  let panelBeforeSidePanel = 'loaderPanel';
+  function openSidePanel(panelId){
+    const current = CATALOG_SOURCE_PANELS.find(id => el(id).style.display === 'block');
+    if(current) panelBeforeSidePanel = current;
+    CATALOG_SOURCE_PANELS.forEach(id => el(id).style.display = 'none');
+    el('catalogPanel').style.display = 'none';
+    el('qtyExcPanel').style.display = 'none';
+    el(panelId).style.display = 'block';
+  }
+  function closeSidePanel(panelId){
+    el(panelId).style.display = 'none';
+    el(panelBeforeSidePanel).style.display = 'block';
+    if(panelBeforeSidePanel === 'scanPanel') focusEtiqueta();
+  }
+  el('catalogBtn').onclick = () => {
+    openSidePanel('catalogPanel');
+    renderCatalog();
+    setTimeout(()=>el('catCode').focus(), 50);
+  };
+  el('catBackBtn').onclick = () => closeSidePanel('catalogPanel');
+  el('catAddBtn').onclick = () => {
+    const code = el('catCode').value.trim();
+    const nombre = el('catNombre').value.trim();
+    if(!code || !nombre){
+      alert('Necesitás al menos el código de barras y el nombre del producto.');
+      return;
+    }
+    addCatalogAlias(code, nombre);
+    el('catCode').value = ''; el('catNombre').value = '';
+    renderCatalog();
+    el('catCode').focus();
+  };
+  el('catCode').addEventListener('keydown', e=>{
+    if(e.key === 'Enter' && el('catCode').value.trim()){ e.preventDefault(); el('catNombre').focus(); }
+  });
+  el('catNombre').addEventListener('keydown', e=>{
+    if(e.key === 'Enter'){ e.preventDefault(); el('catAddBtn').click(); }
+  });
+
+  function renderCatalog(){
+    const list = el('catList');
+    const codes = Object.keys(catalog).filter(code => catalog[code] && catalog[code].productos && catalog[code].productos.length);
+    list.innerHTML = '';
+    el('catEmpty').style.display = codes.length ? 'none' : 'block';
+    codes.sort().forEach(code=>{
+      const entry = catalog[code];
+      const row = document.createElement('div');
+      row.className = 'catRow';
+      const aliasesHtml = entry.productos.map((nombre, idx) => `
+        <div class="catAlias">
+          <span>${escapeHtml(nombre)}</span>
+          <button class="alias-del" data-idx="${idx}" title="Borrar solo este nombre">✕</button>
+        </div>`).join('');
+      row.innerHTML = `
+        <div class="catInfo">
+          <div class="catAliasList">${aliasesHtml}</div>
+          <span class="code">${escapeHtml(code)}</span>
+        </div>
+        <button class="catDelAll" data-code="${escapeHtml(code)}">Borrar código</button>`;
+      row.querySelectorAll('.alias-del').forEach(btn=>{
+        btn.onclick = () => {
+          const idx = parseInt(btn.dataset.idx, 10);
+          const nombre = entry.productos[idx];
+          removeCatalogAlias(code, nombre);
+          renderCatalog();
+        };
+      });
+      row.querySelector('.catDelAll').onclick = () => {
+        removeCatalogCode(code);
+        renderCatalog();
+      };
+      list.appendChild(row);
+    });
+  }
+
+  // ---------- Excepciones UI ----------
+  function renderQtyExceptions(){
+    const list = el('qtyExcList');
+    list.innerHTML = '';
+    const keys = Object.keys(qtyExceptions);
+    el('qtyExcEmpty').style.display = keys.length ? 'none' : 'block';
+    keys.sort().forEach(key=>{
+      const exc = qtyExceptions[key];
+      const row = document.createElement('div');
+      row.className = 'catRow';
+      row.innerHTML = `
+        <div class="catInfo">
+          <span>${escapeHtml(exc.nombreOriginal || key)} <span style="color:var(--muted)">— ×${exc.multiplicador} piezas por unidad</span></span>
+        </div>
+        <button data-key="${escapeHtml(key)}">Borrar</button>`;
+      row.querySelector('button').onclick = () => {
+        delete qtyExceptions[key];
+        saveQtyExceptions(qtyExceptions);
+        renderQtyExceptions();
+      };
+      list.appendChild(row);
+    });
+  }
+  el('qtyExcBtn').onclick = () => {
+    openSidePanel('qtyExcPanel');
+    renderQtyExceptions();
+    setTimeout(()=>el('qtyExcNombre').focus(), 50);
+  };
+  el('qtyExcBackBtn').onclick = () => closeSidePanel('qtyExcPanel');
+  el('qtyExcAddBtn').onclick = () => {
+    const nombre = el('qtyExcNombre').value.trim();
+    const mult = parseInt(el('qtyExcMult').value);
+    if(!nombre || !mult || mult < 2){
+      alert('Necesitás el nombre del producto y un número de piezas de 2 o más.');
+      return;
+    }
+    qtyExceptions[normalizeProductName(nombre)] = { multiplicador: mult, nombreOriginal: nombre };
+    saveQtyExceptions(qtyExceptions);
+    el('qtyExcNombre').value = ''; el('qtyExcMult').value = '';
+    renderQtyExceptions();
+    el('qtyExcNombre').focus();
+  };
+  el('qtyExcNombre').addEventListener('keydown', e=>{
+    if(e.key === 'Enter'){ e.preventDefault(); el('qtyExcMult').focus(); }
+  });
+  el('qtyExcMult').addEventListener('keydown', e=>{
+    if(e.key === 'Enter'){ e.preventDefault(); el('qtyExcAddBtn').click(); }
+  });
+  el('camCatalogBtn').addEventListener('click', ()=>openCamera('catCode'));
+
+  // ---------- Import catalog CSV ----------
+  el('catImportBtn').onclick = () => el('catImportInput').click();
+  el('catImportInput').addEventListener('change', async (e)=>{
+    const file = e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    const text = await file.text();
+    let agregados = 0, ignorados = 0;
+    const batch = {}; // lote para mandar en un solo POST, no uno por línea
+    text.split(/\r?\n/).forEach(line=>{
+      if(!line.trim()) return;
+      const parts = line.split(/[,;\t]/);
+      const code = (parts[0] || '').trim();
+      const nombre = parts.slice(1).join(',').trim();
+      if(!code || !nombre || /^c[oó]digo/i.test(code)){ ignorados++; return; }
+      if(!catalog[code]) catalog[code] = { productos: [] };
+      const norm = normalizeName(nombre);
+      const yaExiste = catalog[code].productos.some(p => normalizeName(p) === norm);
+      if(yaExiste){ ignorados++; return; }
+      catalog[code].productos.push(nombre);
+      if(!batch[code]) batch[code] = { productos: [] };
+      batch[code].productos.push(nombre);
+      agregados++;
+    });
+    if(agregados) syncCatalog({ catalog: batch });
+    renderCatalog();
+    el('catImportStatus').textContent = `${agregados} producto(s) cargado(s)` + (ignorados ? `, ${ignorados} línea(s) ignorada(s)` : '') + '.';
+  });
+
+  // ---------- pushRemovedOrders helper ----------
+  function pushRemovedOrders(ids){
+    if(!ids.length) return;
+    fetch(ORDERS_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ removedIds: ids })
+    }).then(r => r.ok ? r.json() : null)
+      .then(merged => { if(merged) applyMergedOrders(merged); })
+      .catch(()=>{ /* sin servidor o sin conexión */ });
+  }
+
+  // ---------- pushOrdersToServer already defined above ----------
+
+  // End of script
+</script>
+</body>
+</html>
